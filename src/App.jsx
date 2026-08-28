@@ -7,15 +7,22 @@ const initialMembers = [
   { id: 3, name: 'Ananya', status: 'On track' },
 ]
 
+const STATUS_FILTERS = ['All', 'On track', 'Blocked']
+
 function App() {
   const [members, setMembers] = useState(initialMembers)
   const [newName, setNewName] = useState('')
   const [secondsSinceUpdate, setSecondsSinceUpdate] = useState(0)
+  const [statusFilter, setStatusFilter] = useState('All')
+
+  const visibleMembers =
+    statusFilter === 'All' ? members : members.filter((m) => m.status === statusFilter)
 
   // "Seconds since last update" ticker
   useEffect(() => {
     const interval = setInterval(() => {
-      setSecondsSinceUpdate(secondsSinceUpdate + 1)
+      // Fix: functional update avoids the stale closure over secondsSinceUpdate's initial value (0) captured by this effect's empty dep array
+      setSecondsSinceUpdate((prev) => prev + 1)
     }, 1000)
     return () => clearInterval(interval)
   }, [])
@@ -59,9 +66,28 @@ function App() {
         <button onClick={addMember}>Add</button>
       </div>
 
+      <div className="filter-row" role="group" aria-label="Filter by status">
+        {STATUS_FILTERS.map((status) => (
+          <button
+            key={status}
+            type="button"
+            className={`filter-pill ${statusFilter === status ? 'active' : ''}`}
+            aria-pressed={statusFilter === status}
+            onClick={() => setStatusFilter(status)}
+          >
+            {status}
+          </button>
+        ))}
+      </div>
+
+      {visibleMembers.length === 0 && (
+        <p className="empty-state">No members match this filter.</p>
+      )}
+
       <ul className="member-list">
-        {members.map((member) => (
-          <li className="member-row">
+        {visibleMembers.map((member) => (
+          // Fix: added a stable key (member.id) so React can track each row's identity across re-renders instead of matching by position
+          <li className="member-row" key={member.id}>
             <span className="member-name">{member.name}</span>
             <button
               className={`status-pill ${member.status === 'On track' ? 'ok' : 'blocked'}`}
@@ -69,9 +95,15 @@ function App() {
             >
               {member.status}
             </button>
-            <div className="remove-icon" onClick={() => removeMember(member.id)}>
+            {/* Fix: a plain div with onClick isn't focusable or operable by keyboard/screen reader; a labeled <button> is */}
+            <button
+              type="button"
+              className="remove-icon"
+              onClick={() => removeMember(member.id)}
+              aria-label={`Remove ${member.name}`}
+            >
               ✕
-            </div>
+            </button>
           </li>
         ))}
       </ul>
